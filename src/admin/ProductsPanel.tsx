@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
-import { money, updateProduct, useStore, type Product } from '../lib/store'
+import { isCloudMode, money, updateProduct, useStore, type Product } from '../lib/store'
 import { processImage } from '../lib/image'
 import { ProductThumb } from '../components/ProductThumb'
 import {
@@ -260,7 +260,7 @@ export default function ProductsPanel({
             )}
             <p className="mt-3 text-[11px] leading-relaxed opacity-50">
               Choose a photo of this shade, then select Save changes. The full photo appears
-              below its name in the shade section and collection. Photos are saved in this browser only.
+              below its name in the shade section and collection. Photos are saved {isCloudMode() ? 'to the shared Upstash store.' : 'in this browser only.'}
             </p>
           </section>
 

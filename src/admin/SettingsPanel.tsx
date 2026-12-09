@@ -9,7 +9,7 @@ export default function SettingsPanel({
   notify: Notify
   onSignOut: () => void
 }) {
-  const { products, orders } = useStore()
+  const { products, orders, connection } = useStore()
   const fileRef = useRef<HTMLInputElement>(null)
 
   const backup = () => {
@@ -35,13 +35,20 @@ export default function SettingsPanel({
         <section className={cardCls}>
           <h2 className={labelCls}>Where your data lives</h2>
           <p className="mt-4 font-serif text-2xl italic leading-tight">
-            Saved in this browser.
+            {connection.status === 'connected'
+              ? 'Shared through Upstash.'
+              : connection.status === 'error'
+                ? 'Upstash needs attention.'
+                : connection.status === 'connecting'
+                  ? 'Connecting to Upstash.'
+                  : 'Saved in this browser.'}
           </p>
           <p className="mt-3 text-sm leading-relaxed opacity-70">
-            Products, uploaded pictures, and orders are stored in this browser’s local storage.
-            Nothing is sent to a server, so use a backup to move the store to another browser or
-            device.
+            {connection.mode === 'cloud'
+              ? 'Products, uploaded pictures, and orders are stored in Upstash Redis and shared by every browser visiting this site.'
+              : 'This preview uses this browser’s local storage only. Deploy on Vercel with the Upstash integration to share products and receive orders from other browsers.'}
           </p>
+          {connection.error && <p className="mt-3 text-xs font-semibold text-[#b0005f]">{connection.error}</p>}
           <p className="mt-3 text-sm leading-relaxed opacity-70">
             Use a backup to keep a copy or move to another browser.
           </p>
@@ -86,7 +93,9 @@ export default function SettingsPanel({
             />
           </div>
           <p className="mt-4 text-[11px] leading-relaxed opacity-50">
-            Restoring replaces the current products and orders in this browser.
+            {connection.mode === 'cloud'
+              ? 'Restoring updates the shared Upstash catalogue. Existing orders are left unchanged.'
+              : 'Restoring replaces the current products and orders in this browser.'}
           </p>
         </section>
 

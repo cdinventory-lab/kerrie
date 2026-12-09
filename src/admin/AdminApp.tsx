@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { useStore } from '../lib/store'
+import { signInAdmin, signOutAdmin, useStore } from '../lib/store'
 import { Icon, type IconName, type Notify } from './ui'
 import Overview from './Overview'
 import ProductsPanel from './ProductsPanel'
 import OrdersPanel from './OrdersPanel'
 import SettingsPanel from './SettingsPanel'
 
-/* Local-only dashboard: this browser keeps the whole store in local storage. */
-const PASSCODE = 'kerrie2026'
-const AUTH_KEY = 'kerrie-admin-auth'
+/* The passcode is checked by /api/auth when Upstash is connected. */
+const LOCAL_PASSCODE = 'kerrie2026'
 
 const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'overview', label: 'Overview', icon: 'grid' },
@@ -17,35 +16,22 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'settings', label: 'Settings', icon: 'sliders' },
 ]
 
-function readAuth() {
-  try {
-    return sessionStorage.getItem(AUTH_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-function writeAuth(value: boolean) {
-  try {
-    if (value) sessionStorage.setItem(AUTH_KEY, '1')
-    else sessionStorage.removeItem(AUTH_KEY)
-  } catch {
-    /* storage unavailable — session just won't persist */
-  }
-}
-
 /* ------------------------------------------------------------------ */
 /*  Login                                                              */
 /* ------------------------------------------------------------------ */
-function Login({ onSuccess }: { onSuccess: () => void }) {
+function Login({ localMode, onSuccess }: { localMode: boolean; onSuccess: () => void }) {
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (code === PASSCODE) onSuccess()
-    else setError('That passcode isn’t right. Please try again.')
+    setBusy(true)
+    const result = await signInAdmin(code)
+    setBusy(false)
+    if (result.ok) onSuccess()
+    else setError(result.error ?? 'Could not sign in.')
   }
 
   return (
@@ -79,9 +65,10 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
 
         <button
           type="submit"
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] text-cream transition hover:scale-[1.02]"
+          disabled={busy}
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] text-cream transition hover:scale-[1.02] disabled:opacity-50"
         >
-          Enter dashboard
+          {busy ? 'Checking…' : 'Enter dashboard'}
           <Icon name="arrow" />
         </button>
 
@@ -92,9 +79,11 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
           ← Back to store
         </a>
 
-        <p className="mt-6 rounded-lg bg-ink/[0.05] px-3 py-2 text-[11px] opacity-60">
-          Passcode: <span className="font-bold">{PASSCODE}</span> · everything is saved in this browser.
-        </p>
+        {localMode && (
+          <p className="mt-6 rounded-lg bg-ink/[0.05] px-3 py-2 text-[11px] opacity-60">
+            Local mode · passcode <span className="font-bold">{LOCAL_PASSCODE}</span> · saved in this browser.
+          </p>
+        )}
       </form>
     </div>
   )
@@ -104,9 +93,8 @@ function Login({ onSuccess }: { onSuccess: () => void }) {
 /*  Dashboard shell                                                    */
 /* ------------------------------------------------------------------ */
 export default function AdminApp({ path }: { path: string }) {
-  const [localAuthed, setLocalAuthed] = useState(readAuth)
-  const { orders } = useStore()
-  const authed = localAuthed
+  const { orders, auth, connection } = useStore()
+  const authed = auth.status === 'signedIn'
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error'; id: number } | null>(null)
   const timer = useRef<number | null>(null)
 
@@ -131,24 +119,33 @@ export default function AdminApp({ path }: { path: string }) {
     []
   )
 
-  if (!authed) {
+  if (connection.status === 'connecting') {
     return (
-      <Login
-        onSuccess={() => {
-          writeAuth(true)
-          setLocalAuthed(true)
-        }}
-      />
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f1e7] px-6 py-12 font-sans text-ink">
+        <p className="text-[11px] font-bold uppercase tracking-[0.3em] opacity-60">Connecting to the store…</p>
+      </div>
     )
+  }
+
+  if (auth.status === 'checking') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f1e7] px-6 py-12 font-sans text-ink">
+        <p className="text-[11px] font-bold uppercase tracking-[0.3em] opacity-60">Checking access…</p>
+      </div>
+    )
+  }
+
+  if (!authed) {
+    return <Login localMode={connection.mode === 'local'} onSuccess={() => undefined} />
   }
 
   const [tabId, sub] = path.split('/')
   const tab = TABS.find((t) => t.id === tabId)?.id ?? 'overview'
   const newOrders = orders.filter((o) => o.status === 'new').length
 
-  const signOut = () => {
-    writeAuth(false)
-    setLocalAuthed(false)
+  const signOut = async () => {
+    const result = await signOutAdmin()
+    if (!result.ok) notify(result.error ?? 'Could not sign out.', 'error')
   }
 
   return (
@@ -261,11 +258,23 @@ export default function AdminApp({ path }: { path: string }) {
 
         <main className="mx-auto w-full max-w-6xl px-5 py-8 md:px-10 md:py-12">
           <div
-            className="mb-7 flex items-start gap-3 rounded-xl border border-amber-800/15 bg-amber-700/[0.06] px-4 py-3 text-xs leading-relaxed text-amber-950"
+            className={`mb-7 flex items-start gap-3 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+              connection.status === 'connected'
+                ? 'border-emerald-800/15 bg-emerald-700/[0.06] text-emerald-950'
+                : connection.status === 'error'
+                  ? 'border-[#b0005f]/20 bg-[#b0005f]/[0.05] text-[#762044]'
+                  : 'border-amber-800/15 bg-amber-700/[0.06] text-amber-950'
+            }`}
             role="status"
           >
-            <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-600" />
-            <span>Local store · products, pictures, and orders are saved in this browser only. Use backup &amp; restore in Settings to move them.</span>
+            <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${connection.status === 'connected' ? 'bg-emerald-700' : connection.status === 'error' ? 'bg-[#b0005f]' : 'bg-amber-600'}`} />
+            <span>
+              {connection.status === 'connected'
+                ? 'Upstash connected · products, pictures, and orders sync across devices.'
+                : connection.status === 'error'
+                  ? connection.error ?? 'Upstash needs attention.'
+                  : 'Local mode · products and orders are saved in this browser only.'}
+            </span>
           </div>
           {tab === 'overview' && <Overview />}
           {tab === 'products' && <ProductsPanel selectedId={sub} notify={notify} />}

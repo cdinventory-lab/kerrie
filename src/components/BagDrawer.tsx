@@ -11,7 +11,7 @@ interface Props {
 }
 
 export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
-  const { products } = useStore()
+  const { products, connection } = useStore()
   const [placedId, setPlacedId] = useState<string | null>(null)
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const [name, setName] = useState('')
@@ -312,7 +312,7 @@ export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
                 </svg>
               </button>
               <p className="mt-3 text-center text-[10px] uppercase tracking-[0.18em] opacity-40">
-                Order saved in this browser · No payment taken
+                {connection.mode === 'cloud' ? 'Secure Upstash order · No payment taken' : 'Order saved in this browser · No payment taken'}
               </p>
             </div>
           </>
