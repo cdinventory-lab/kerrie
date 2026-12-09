@@ -9,7 +9,7 @@ export default function SettingsPanel({
   notify: Notify
   onSignOut: () => void
 }) {
-  const { products, orders, connection, payments } = useStore()
+  const { products, orders, connection } = useStore()
   const fileRef = useRef<HTMLInputElement>(null)
 
   const backup = () => {
@@ -68,19 +68,13 @@ export default function SettingsPanel({
             </div>
           </dl>
           <div className="mt-3 rounded-xl bg-ink/[0.05] px-4 py-3 text-sm">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-50">Online payments</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-50">Orders</p>
             <p className="mt-1 font-semibold">
-              {payments.providers.flutterwave || payments.providers.paypal
-                ? [
-                    payments.providers.flutterwave ? 'Flutterwave' : null,
-                    payments.providers.paypal ? 'PayPal' : null,
-                  ].filter(Boolean).join(' · ')
-                : 'Not configured yet'}
+              {orders.length > 0 ? 'Waiting to be fulfilled' : 'No orders yet'}
             </p>
             <p className="mt-1 text-[11px] leading-relaxed opacity-55">
-              {payments.configured
-                ? `Checkout converts the USD total using your fixed rates${connection.mode === 'cloud' ? '' : ' once the site is deployed'}.`
-                : 'Add FLUTTERWAVE_SECRET_KEY and/or PAYPAL_CLIENT_ID + PAYPAL_CLIENT_SECRET in Vercel, then redeploy.'}
+              Orders placed through the storefront bag are saved to the shared store the moment checkout is
+              completed.
             </p>
           </div>
         </section>

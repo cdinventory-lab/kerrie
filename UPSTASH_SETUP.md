@@ -1,7 +1,7 @@
 # Connect KERRIE+ to Upstash
 
 Upstash Redis stores products, uploaded pictures, and orders. It is used only by
-the **backend** project (`backend/`), which also handles Flutterwave and PayPal.
+the **backend** project (`backend/`).
 See [`PAYMENTS_SETUP.md`](./PAYMENTS_SETUP.md) for the full two-project deploy.
 
 ## Quick version

@@ -6,7 +6,6 @@ import {
   type Order,
   type Product,
 } from '../../lib/catalog'
-import type { PaymentStatus } from '../../lib/payments'
 import { ORDERS_KEY, PRODUCTS_KEY, SEQ_KEY } from './upstash'
 
 function sortProducts(products: Product[]): Product[] {
@@ -39,34 +38,6 @@ export async function saveOrder(redis: Redis, order: Order): Promise<void> {
 
 export async function findOrder(redis: Redis, match: (order: Order) => boolean): Promise<Order | null> {
   return (await loadOrders(redis)).find(match) ?? null
-}
-
-export async function setPaymentStatus(
-  redis: Redis,
-  order: Order,
-  status: PaymentStatus,
-  providerRef?: string,
-): Promise<Order> {
-  if (!order.payment) return order
-  const updated: Order = {
-    ...order,
-    payment: { ...order.payment, status, ...(providerRef ? { providerRef } : {}) },
-  }
-  await saveOrder(redis, updated)
-  return updated
-}
-
-/** Safe subset returned to the buyer's browser after payment. */
-export function publicOrder(order: Order) {
-  return {
-    id: order.id,
-    createdAt: order.createdAt,
-    customer: { name: order.customer.name },
-    items: order.items,
-    total: order.total,
-    status: order.status,
-    payment: order.payment,
-  }
 }
 
 /** Order numbers start at 1001, matching the old demo store. */

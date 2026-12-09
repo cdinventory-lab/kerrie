@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { money, placeOrder, roundMoney, startCheckout, useStore } from '../lib/store'
-import { convertUsd, formatMoney, roundTo, type CurrencyCode, type PaymentProvider } from '../lib/payments'
+import { money, placeOrder, roundMoney, useStore } from '../lib/store'
 import { ProductThumb } from './ProductThumb'
 
 interface Props {
@@ -12,13 +11,11 @@ interface Props {
 }
 
 export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
-  const { products, connection, payments } = useStore()
+  const { products, connection } = useStore()
   const [placedId, setPlacedId] = useState<string | null>(null)
   const [checkoutBusy, setCheckoutBusy] = useState(false)
-  const [payBusy, setPayBusy] = useState<PaymentProvider | null>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [currency, setCurrency] = useState<CurrencyCode>('USD')
   const [formError, setFormError] = useState<string | null>(null)
 
   const items = products
@@ -27,11 +24,6 @@ export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
   const count = items.reduce((sum, item) => sum + item.qty, 0)
   const subtotal = roundMoney(items.reduce((sum, item) => sum + item.product.price * item.qty, 0))
   const hasSoldOut = items.some((item) => !item.product.inStock)
-
-  const currencyList = payments.currencies.length ? payments.currencies : []
-  const selected = currencyList.find((c) => c.code === currency) ?? currencyList[0]
-  const converted = selected ? roundTo(convertUsd(subtotal, selected.rate), selected.decimals) : subtotal
-  const onlinePayment = connection.mode === 'cloud' && payments.configured
 
   /* close with Escape */
   useEffect(() => {
@@ -76,27 +68,6 @@ export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
     }
   }
 
-  const handlePay = async (provider: PaymentProvider) => {
-    if (count === 0 || hasSoldOut || payBusy || !selected) return
-    if (!validateBuyer()) return
-    setPayBusy(provider)
-    try {
-      const res = await startCheckout({
-        customer: { name: name.trim(), email: email.trim() },
-        lines: items.map((item) => ({ productId: item.product.id, qty: item.qty })),
-        provider,
-        currency: selected.code,
-      })
-      if (!res.ok || !res.redirectUrl) {
-        setFormError(res.error ?? 'We could not start the payment. Please try again.')
-        return
-      }
-      window.location.assign(res.redirectUrl)
-    } finally {
-      setPayBusy(null)
-    }
-  }
-
   const handleClose = () => {
     onClose()
     window.setTimeout(() => setPlacedId(null), 450)
@@ -107,8 +78,6 @@ export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
 
   const primaryButton =
     'flex w-full items-center justify-center gap-3 rounded-full bg-ink py-4 text-[11px] font-bold uppercase tracking-[0.22em] text-cream transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100'
-  const secondaryButton =
-    'flex w-full items-center justify-center gap-3 rounded-full border border-ink/30 py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] transition hover:bg-ink hover:text-cream disabled:cursor-not-allowed disabled:opacity-40'
 
   return (
     <div
@@ -170,7 +139,7 @@ export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
             </p>
             <p className="mt-4 max-w-xs text-sm leading-relaxed opacity-65">
               {connection.mode === 'cloud'
-                ? 'Your order is saved. We’ll email you a secure payment link shortly.'
+                ? 'Your order is saved to the shared store and will be ready shortly.'
                 : 'This preview is stored in your browser only — no payment was taken.'}
             </p>
             <button
@@ -211,25 +180,14 @@ export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
           </div>
         ) : (
           <>
-            {/* count + currency */}
+            {/* count */}
             <div className="flex items-center justify-between border-b border-ink/10 px-6 py-3.5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] opacity-60">
                 {count} {count === 1 ? 'tube' : 'tubes'}
               </p>
-              <label className="flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] opacity-60">
-                <span className="sr-only">Currency</span>
-                <select
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-                  className="rounded-full border border-ink/20 bg-white/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-ink outline-none transition focus:border-ink"
-                >
-                  {currencyList.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] opacity-60">
+                {money(subtotal)}
+              </p>
             </div>
 
             {/* items */}
@@ -298,12 +256,7 @@ export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
               <dl className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <dt className="opacity-60">Subtotal</dt>
-                  <dd className="text-right font-semibold">
-                    {selected ? formatMoney(converted, selected.code) : money(subtotal)}
-                    {selected && selected.code !== 'USD' && (
-                      <span className="ml-2 text-[10px] font-normal opacity-50">({money(subtotal)} USD)</span>
-                    )}
-                  </dd>
+                  <dd className="text-right font-semibold">{money(subtotal)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="opacity-60">Shipping</dt>
@@ -311,9 +264,7 @@ export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
                 </div>
                 <div className="flex items-baseline justify-between border-t border-ink/10 pt-3">
                   <dt className="text-[10px] font-bold uppercase tracking-[0.25em]">Total</dt>
-                  <dd className="font-serif text-2xl">
-                    {selected ? formatMoney(converted, selected.code) : money(subtotal)}
-                  </dd>
+                  <dd className="font-serif text-2xl">{money(subtotal)}</dd>
                 </div>
               </dl>
 
@@ -360,62 +311,21 @@ export function BagDrawer({ open, cart, onClose, onQty, onClear }: Props) {
                 </p>
               )}
 
-              {onlinePayment ? (
-                <>
-                  <div className="mt-4 space-y-2">
-                    {payments.providers.flutterwave && selected && (
-                      <button
-                        onClick={() => void handlePay('flutterwave')}
-                        disabled={hasSoldOut || payBusy !== null}
-                        className={primaryButton}
-                      >
-                        {payBusy === 'flutterwave'
-                          ? 'Opening Flutterwave…'
-                          : `Pay ${formatMoney(converted, selected.code)} with Flutterwave`}
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4">
-                          <path d="M5 12h14m0 0-5-5m5 5-5 5" />
-                        </svg>
-                      </button>
-                    )}
-                    {payments.providers.paypal && selected?.paypal && (
-                      <button
-                        onClick={() => void handlePay('paypal')}
-                        disabled={hasSoldOut || payBusy !== null}
-                        className={secondaryButton}
-                      >
-                        {payBusy === 'paypal' ? 'Opening PayPal…' : `Pay with PayPal`}
-                      </button>
-                    )}
-                  </div>
-                  {payments.providers.paypal && !selected?.paypal && (
-                    <p className="mt-2 text-[10px] leading-relaxed opacity-55">
-                      PayPal isn’t available for {selected?.code}. Choose USD, GBP, EUR or CAD, or pay with
-                      Flutterwave.
-                    </p>
-                  )}
-                  <p className="mt-3 text-center text-[10px] uppercase tracking-[0.16em] opacity-40">
-                    Secure payment · KERRIE+ never sees your card details
-                  </p>
-                </>
-              ) : (
-                <>
-                  <button
-                    onClick={() => void handleCheckout()}
-                    disabled={hasSoldOut || checkoutBusy}
-                    className={`${primaryButton} mt-4`}
-                  >
-                    {checkoutBusy ? 'Sending order…' : 'Place order'}
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4">
-                      <path d="M5 12h14m0 0-5-5m5 5-5 5" />
-                    </svg>
-                  </button>
-                  <p className="mt-3 text-center text-[10px] uppercase tracking-[0.16em] opacity-40">
-                    {connection.mode === 'cloud'
-                      ? 'Online card payment is not configured yet · no payment taken'
-                      : 'Order saved in this browser · no payment taken'}
-                  </p>
-                </>
-              )}
+              <button
+                onClick={() => void handleCheckout()}
+                disabled={hasSoldOut || checkoutBusy}
+                className={`${primaryButton} mt-4`}
+              >
+                {checkoutBusy ? 'Sending order…' : 'Place order'}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4">
+                  <path d="M5 12h14m0 0-5-5m5 5-5 5" />
+                </svg>
+              </button>
+              <p className="mt-3 text-center text-[10px] uppercase tracking-[0.16em] opacity-40">
+                {connection.mode === 'cloud'
+                  ? 'Order is saved to the shared store · no payment taken yet'
+                  : 'Order saved in this browser · no payment taken'}
+              </p>
             </div>
           </>
         )}

@@ -3,7 +3,6 @@
  * Keep in sync with `src/lib/catalog.ts` in the frontend project.
  */
 import { PRICE, SHADES } from './shades'
-import { isCurrency, isPaymentProvider, isPaymentStatus, type OrderPayment } from './payments'
 
 export type OrderStatus = 'new' | 'packed' | 'shipped' | 'cancelled'
 export const ORDER_STATUSES: OrderStatus[] = ['new', 'packed', 'shipped', 'cancelled']
@@ -29,8 +28,6 @@ export interface Order {
   items: OrderItem[]
   total: number
   status: OrderStatus
-  /** Present when checkout went through an online payment provider. */
-  payment?: OrderPayment
 }
 
 export type ProductPatch = Partial<Pick<Product, 'name' | 'description' | 'price' | 'image' | 'inStock'>>
@@ -52,25 +49,13 @@ export function defaultProducts(): Product[] {
   }))
 }
 
-function isPayment(value: unknown): value is OrderPayment {
-  if (!value || typeof value !== 'object') return false
-  const p = value as Partial<OrderPayment>
-  return isPaymentProvider(p.provider) &&
-    isCurrency(p.currency) &&
-    typeof p.amount === 'number' && Number.isFinite(p.amount) && p.amount >= 0 &&
-    isPaymentStatus(p.status) &&
-    typeof p.reference === 'string' && p.reference.length > 0 &&
-    (p.providerRef === undefined || typeof p.providerRef === 'string')
-}
-
 export function isOrder(value: unknown): value is Order {
   if (!value || typeof value !== 'object') return false
   const o = value as Partial<Order>
   return typeof o.id === 'string' && typeof o.createdAt === 'number' && typeof o.total === 'number' && !!o.customer &&
     typeof o.customer.name === 'string' && typeof o.customer.email === 'string' && Array.isArray(o.items) &&
     o.items.every((i) => !!i && typeof i.name === 'string' && typeof i.qty === 'number' && typeof i.price === 'number') &&
-    ORDER_STATUSES.includes(o.status as OrderStatus) &&
-    (o.payment === undefined || isPayment(o.payment))
+    ORDER_STATUSES.includes(o.status as OrderStatus)
 }
 
 export function isProduct(value: unknown): value is Product {

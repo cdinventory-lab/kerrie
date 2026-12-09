@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { OrderStatus } from '../lib/store'
-import type { OrderPayment, PaymentStatus } from '../lib/payments'
 
 export type Notify = (message: string, tone?: 'ok' | 'error') => void
 
@@ -156,23 +155,6 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
       className={`inline-flex items-center rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${STATUS_STYLE[status]}`}
     >
       {status}
-    </span>
-  )
-}
-
-const PAYMENT_STYLE: Record<PaymentStatus, string> = {
-  paid: 'bg-emerald-600/10 text-emerald-800',
-  pending: 'bg-amber-500/15 text-amber-800',
-  failed: 'bg-[#b0005f]/10 text-[#b0005f]',
-  cancelled: 'bg-ink/[0.07] text-ink/50',
-}
-
-export function PaymentBadge({ payment }: { payment: OrderPayment }) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] ${PAYMENT_STYLE[payment.status]}`}
-    >
-      {payment.status} · {payment.provider === 'paypal' ? 'PayPal' : 'Flutterwave'}
     </span>
   )
 }
