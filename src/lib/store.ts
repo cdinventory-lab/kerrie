@@ -11,9 +11,16 @@ import {
   type ProductPatch,
 } from './catalog'
 import { apiFetch, errorMessage, forgetPasscode, getSavedPasscode, rememberPasscode } from './api'
+import {
+  DEFAULT_PAYMENT_CONFIG,
+  type CurrencyCode,
+  type PaymentConfig,
+  type PaymentProvider,
+} from './payments'
 
 export type { Order, OrderItem, OrderStatus, Product, ProductPatch } from './catalog'
 export { ORDER_STATUSES, roundMoney } from './catalog'
+export type { CurrencyCode, PaymentConfig, PaymentProvider } from './payments'
 
 const STORAGE_KEY = 'kerrie-plus-store-v1'
 const STORAGE_VERSION = 2
@@ -29,6 +36,7 @@ export interface StoreState {
   orders: Order[]
   connection: { mode: 'local' | 'cloud'; status: ConnectionStatus; error: string | null }
   auth: { status: AdminAuthStatus; error: string | null }
+  payments: PaymentConfig
 }
 export interface Result { ok: boolean; error?: string; warning?: string }
 
@@ -66,6 +74,7 @@ let state: StoreState = {
   ...loadLocal(),
   connection: { mode: 'local', status: 'connecting', error: null },
   auth: { status: 'signedOut', error: null },
+  payments: DEFAULT_PAYMENT_CONFIG,
 }
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((fn) => fn())
@@ -144,6 +153,19 @@ function startPolling() {
   window.addEventListener('focus', tick)
 }
 
+async function refreshPayments(): Promise<void> {
+  if (state.connection.mode !== 'cloud') return
+  try {
+    const config = await apiFetch<PaymentConfig>('/api/checkout', {}, null, 8_000)
+    if (config && Array.isArray(config.currencies) && config.currencies.length) {
+      state = { ...state, payments: config }
+      emit()
+    }
+  } catch {
+    // Keep the defaults; the bag will offer the order-only fallback.
+  }
+}
+
 async function verifyPasscode(passcode: string): Promise<boolean> {
   try {
     await apiFetch('/api/auth', {
@@ -167,6 +189,7 @@ export async function initStore(): Promise<void> {
     state = { ...state, products, connection: { mode: 'cloud', status: 'connected', error: null } }
     emit()
     startPolling()
+    void refreshPayments()
 
     const passcode = getSavedPasscode()
     if (passcode) {
@@ -250,6 +273,37 @@ export async function placeOrder(customer: { name: string; email: string }, line
     items, total: roundMoney(items.reduce((sum, item) => sum + item.price * item.qty, 0)), status: 'new' }
   const result = saveLocal({ ...state, orders: [order, ...state.orders] })
   return result.ok ? { ok: true, order } : result
+}
+
+export interface CheckoutRequest {
+  customer: { name: string; email: string }
+  lines: { productId: string; qty: number }[]
+  provider: PaymentProvider
+  currency: CurrencyCode
+}
+
+/**
+ * Creates the order in Redis and a payment session with Flutterwave/PayPal.
+ * The browser is then sent to the provider's hosted checkout page.
+ */
+export async function startCheckout(input: CheckoutRequest): Promise<Result & { redirectUrl?: string; orderId?: string }> {
+  if (state.connection.mode !== 'cloud') {
+    return { ok: false, error: 'Online payments are available on the deployed site.' }
+  }
+  try {
+    const res = await apiFetch<{ orderId: string; redirectUrl: string }>('/api/checkout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }, null, 25_000)
+    if (!res?.redirectUrl) {
+      return { ok: false, error: 'The payment provider did not return a checkout link.' }
+    }
+    if (state.auth.status === 'signedIn') void refreshOrders(true)
+    return { ok: true, orderId: res.orderId, redirectUrl: res.redirectUrl }
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) }
+  }
 }
 
 export async function setOrderStatus(id: string, status: OrderStatus): Promise<Result> {

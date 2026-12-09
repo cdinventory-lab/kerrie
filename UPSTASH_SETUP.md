@@ -1,5 +1,8 @@
 # Connect KERRIE+ to Upstash on Vercel
 
+> Taking card payments? See [`PAYMENTS_SETUP.md`](./PAYMENTS_SETUP.md) for
+> Flutterwave and PayPal keys, webhooks, currencies, and test steps.
+
 The storefront and admin talk to Upstash Redis through the Vercel functions in
 [`api/`](./api). Products, uploaded pictures, and orders live in Redis, so every
 browser sees the same catalogue and orders arrive in the admin dashboard.

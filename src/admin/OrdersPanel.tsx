@@ -12,6 +12,7 @@ import {
   ConfirmButton,
   Icon,
   PageHeader,
+  PaymentBadge,
   StatusBadge,
   btnGhost,
   btnPrimary,
@@ -31,7 +32,7 @@ const csvCell = (value: string | number) => {
 
 function exportCsv(orders: Order[]) {
   const rows: (string | number)[][] = [
-    ['Order', 'Date', 'Name', 'Email', 'Items', 'Total (USD)', 'Status'],
+    ['Order', 'Date', 'Name', 'Email', 'Items', 'Total (USD)', 'Payment', 'Status'],
     ...orders.map((o) => [
       o.id,
       new Date(o.createdAt).toISOString(),
@@ -39,6 +40,7 @@ function exportCsv(orders: Order[]) {
       o.customer.email,
       o.items.map((i) => `${i.qty}x ${i.name}`).join('; '),
       o.total,
+      o.payment ? `${o.payment.provider} ${o.payment.status} ${o.payment.amount} ${o.payment.currency}` : 'none',
       o.status,
     ]),
   ]
@@ -132,9 +134,19 @@ export default function OrdersPanel({ notify }: { notify: Notify }) {
                 <div>
                   <p className="font-serif text-2xl italic leading-none">{o.id}</p>
                   <p className="mt-2 text-xs opacity-55">{formatDate(o.createdAt)}</p>
-                  <div className="mt-3">
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     <StatusBadge status={o.status} />
+                    {o.payment && <PaymentBadge payment={o.payment} />}
                   </div>
+                  {o.payment && (
+                    <p className="mt-2 text-[11px] opacity-55">
+                      {o.payment.amount.toLocaleString(undefined, {
+                        minimumFractionDigits: 0,
+                        maximumFractionDigits: 2,
+                      })}{' '}
+                      {o.payment.currency}
+                    </p>
+                  )}
                 </div>
 
                 <div className="min-w-0">

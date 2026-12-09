@@ -1,6 +1,6 @@
 import { money, useStore } from '../lib/store'
 import { ProductThumb } from '../components/ProductThumb'
-import { Icon, PageHeader, StatusBadge, btnPrimary, cardCls, formatDate } from './ui'
+import { Icon, PageHeader, PaymentBadge, StatusBadge, btnPrimary, cardCls, formatDate } from './ui'
 
 export default function Overview() {
   const { products, orders } = useStore()
@@ -96,6 +96,7 @@ export default function Overview() {
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <span className="text-sm font-semibold">{money(o.total)}</span>
                     <StatusBadge status={o.status} />
+                    {o.payment && <PaymentBadge payment={o.payment} />}
                   </div>
                 </li>
               ))}
