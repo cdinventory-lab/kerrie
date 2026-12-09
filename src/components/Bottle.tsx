@@ -107,7 +107,14 @@ function useDroplets(): Droplet[] {
 /* ------------------------------------------------------------------ */
 /*  The bottle                                                         */
 /* ------------------------------------------------------------------ */
-export function Bottle({ progressRef }: { progressRef: { current: number } }) {
+export function Bottle({
+  progressRef,
+  shadeRef,
+}: {
+  progressRef: { current: number }
+  /** 0..3 continuous shade chapter, synced to the section in view. */
+  shadeRef?: { current: number }
+}) {
   const group = useRef<THREE.Group>(null!)
   const liquidMat = useRef<THREE.MeshPhysicalMaterial>(null!)
   const domeMat = useRef<THREE.MeshPhysicalMaterial>(null!)
@@ -174,8 +181,8 @@ export function Bottle({ progressRef }: { progressRef: { current: number } }) {
     const targetRot = p * Math.PI * 8
     s.rot = THREE.MathUtils.damp(s.rot, targetRot, 3.2, dt)
 
-    /* --- colour morphs as it revolves (one shade per turn) --- */
-    const ct = THREE.MathUtils.clamp(p * 3, 0, 3)
+    /* --- colour follows the shade paragraph in view, not raw page progress --- */
+    const ct = THREE.MathUtils.clamp(shadeRef?.current ?? p * 3, 0, 3)
     const i = Math.min(Math.floor(ct), 2)
     const f = ct - i
     const sf = f * f * (3 - 2 * f)

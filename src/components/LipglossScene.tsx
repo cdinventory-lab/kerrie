@@ -19,7 +19,14 @@ function GroundShadow() {
   )
 }
 
-export function LipglossScene({ progressRef }: { progressRef: { current: number } }) {
+export function LipglossScene({
+  progressRef,
+  shadeRef,
+}: {
+  progressRef: { current: number }
+  /** 0..3 continuous shade chapter, synced to the section in view. */
+  shadeRef?: { current: number }
+}) {
   return (
     <Canvas
       dpr={[1, 2]}
@@ -33,7 +40,7 @@ export function LipglossScene({ progressRef }: { progressRef: { current: number 
       <directionalLight position={[0, -3, 6]} intensity={0.35} color="#fff3e0" />
 
       <Suspense fallback={null}>
-        <Bottle progressRef={progressRef} />
+        <Bottle progressRef={progressRef} shadeRef={shadeRef} />
         {/* studio softboxes — rendered locally, no network fetch */}
         <Environment resolution={256}>
           <group rotation={[-Math.PI / 3, 0, 0]}>

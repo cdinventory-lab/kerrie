@@ -75,6 +75,8 @@ const CheckIcon = ({ className = '' }: { className?: string }) => (
 export default function Storefront() {
   const { products } = useStore()
   const progressRef = useRef(0)
+  const shadeRef = useRef(0)
+  const shadeSections = useRef<Array<HTMLElement | null>>([])
   const [progress, setProgress] = useState(0)
   const [activeShade, setActiveShade] = useState(0)
   const [bg, setBg] = useState(SHADES[0].bg)
@@ -106,26 +108,60 @@ export default function Storefront() {
   /* scroll engine — feeds the 3D scene (ref) + UI (state) */
   useEffect(() => {
     let ticking = false
+
+    /* Scroll position where each shade chapter's copy is centred in the viewport. */
+    const anchors = () =>
+      shadeSections.current.map((el) => {
+        if (!el) return null
+        const rect = el.getBoundingClientRect()
+        return window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2
+      })
+
+    /* Continuous 0..3 value: whole number when a shade chapter is centred. */
+    const chapterProgress = (stops: Array<number | null>) => {
+      const points = stops.filter((n): n is number => n !== null)
+      if (points.length < 2) return 0
+      const y = window.scrollY
+      const last = points.length - 1
+      if (y <= points[0]) return 0
+      if (y >= points[last]) return last
+      for (let i = 0; i < last; i++) {
+        if (y <= points[i + 1]) {
+          const span = points[i + 1] - points[i]
+          return i + (span > 0 ? (y - points[i]) / span : 0)
+        }
+      }
+      return last
+    }
+
     const update = () => {
       ticking = false
       const max = document.documentElement.scrollHeight - window.innerHeight
       const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
       progressRef.current = p
       setProgress(p)
-      setActiveShade(Math.round(p * 3))
-      const t = p * 3
+
+      /* Colour timing is tied to the shade sections, so the tube changes shade
+         when the matching paragraph is centred rather than by page position. */
+      const t = Math.min(3, chapterProgress(anchors()))
+      shadeRef.current = t
+      setActiveShade(Math.round(t))
       const i = Math.min(Math.floor(t), 2)
       setBg(lerpHex(SHADES[i].bg, SHADES[i + 1].bg, smooth(t - i)))
     }
-    const onScroll = () => {
+    const schedule = () => {
       if (!ticking) {
         ticking = true
         requestAnimationFrame(update)
       }
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
     update()
-    return () => window.removeEventListener('scroll', onScroll)
+    return () => {
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
   }, [])
 
   /* intro curtain */
@@ -187,7 +223,7 @@ export default function Storefront() {
     <div className="relative min-h-screen font-sans text-ink" style={{ backgroundColor: bg }}>
       {/* ---------- pure 3D canvas, fixed behind everything ---------- */}
       <div className="pointer-events-none fixed inset-0 z-0">
-        <LipglossScene progressRef={progressRef} />
+        <LipglossScene progressRef={progressRef} shadeRef={shadeRef} />
       </div>
 
       {/* soft vignette + film grain */}
@@ -381,7 +417,12 @@ export default function Storefront() {
               id={`shade-${i}`}
               className="flex min-h-screen items-end px-6 pb-24 pt-32 md:items-center md:px-10 md:pb-0"
             >
-              <div className="relative max-w-xl">
+              <div
+                ref={(el) => {
+                  shadeSections.current[i] = el
+                }}
+                className="relative max-w-xl"
+              >
                 <span
                   className="text-outline pointer-events-none absolute -top-20 left-0 select-none font-serif text-[8rem] leading-none md:-top-32 md:text-[13rem]"
                   aria-hidden
