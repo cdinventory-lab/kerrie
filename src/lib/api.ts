@@ -1,5 +1,18 @@
 const PASSCODE_KEY = 'kerrie-admin-passcode'
 
+/**
+ * The API lives in its own Vercel project. Set VITE_API_URL at build time,
+ * e.g. https://kerrie-api.vercel.app. When omitted, requests stay on the same
+ * origin (useful for `vercel dev` in one project) and fall back to local mode.
+ */
+const configuredBase = (import.meta.env.VITE_API_URL ?? '').trim()
+export const API_BASE = configuredBase ? configuredBase.replace(/\/+$/, '') : ''
+
+export function apiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path
+  return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`
+}
+
 export function getSavedPasscode(): string | null {
   try { return sessionStorage.getItem(PASSCODE_KEY) } catch { return null }
 }
@@ -34,7 +47,7 @@ export async function apiFetch<T>(
   try {
     const headers = new Headers(init.headers)
     if (passcode) headers.set('x-admin-passcode', passcode)
-    const res = await fetch(path, { ...init, headers, signal: controller.signal })
+    const res = await fetch(apiUrl(path), { ...init, headers, signal: controller.signal })
     const text = await res.text()
     let data: unknown = null
     if (text) {

@@ -1,10 +1,10 @@
-import { roundMoney, type Order, type OrderItem } from '../src/lib/catalog'
+import { roundMoney, type Order, type OrderItem } from '../lib/catalog'
 import {
   isCurrency,
   isPaymentProvider,
   roundTo,
   type PaymentProvider,
-} from '../src/lib/payments'
+} from '../lib/payments'
 import { currencies } from './_lib/currency'
 import { ensureProducts, nextOrderNumber, saveOrder } from './_lib/data'
 import {
@@ -15,7 +15,7 @@ import {
   paypalConfigured,
   siteBase,
 } from './_lib/payments'
-import { fail, getRedis, readBody, send } from './_lib/upstash'
+import { fail, getRedis, handlePreflight, readBody, send } from './_lib/upstash'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -33,6 +33,7 @@ function cleanLines(input: unknown): { productId: string; qty: number }[] | null
 }
 
 export default async function handler(req: any, res: any): Promise<void> {
+  if (handlePreflight(req, res)) return
   const redis = getRedis()
   if (!redis) {
     fail(res, 503, 'Upstash is not configured. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in Vercel.')

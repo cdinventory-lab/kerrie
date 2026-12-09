@@ -4,13 +4,14 @@ import {
   validFlutterwaveWebhook,
   verifyFlutterwaveTransaction,
 } from '../_lib/payments'
-import { fail, getRedis, readBody, send } from '../_lib/upstash'
+import { fail, getRedis, handlePreflight, readBody, send } from '../_lib/upstash'
 
 /**
  * Flutterwave webhook. Set the same secret in the dashboard's "Webhook hash"
  * field and in Vercel as FLUTTERWAVE_WEBHOOK_HASH.
  */
 export default async function handler(req: any, res: any): Promise<void> {
+  if (handlePreflight(req, res)) return
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
     fail(res, 405, 'Method not allowed.')

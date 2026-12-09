@@ -3,7 +3,7 @@ import {
   currencyOption,
   type CurrencyCode,
   type CurrencyOption,
-} from '../../src/lib/payments'
+} from '../../lib/payments'
 
 /**
  * Fixed FX rates live in Vercel env vars, e.g. FX_USD_NGN=1550.

@@ -5,8 +5,8 @@ import {
   paypalConfigured,
   validPaypalWebhook,
 } from '../_lib/payments'
-import { fail, getRedis, readBody, send } from '../_lib/upstash'
-import type { Order } from '../../src/lib/catalog'
+import { fail, getRedis, handlePreflight, readBody, send } from '../_lib/upstash'
+import type { Order } from '../../lib/catalog'
 
 function amountFrom(resource: any): { amount: number; currency: string } {
   return {
@@ -35,6 +35,7 @@ async function markPaid(redis: Redis, order: Order, resource: any, providerRef?:
  * then set its id in Vercel as PAYPAL_WEBHOOK_ID.
  */
 export default async function handler(req: any, res: any): Promise<void> {
+  if (handlePreflight(req, res)) return
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
     fail(res, 405, 'Method not allowed.')

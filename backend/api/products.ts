@@ -1,6 +1,6 @@
-import { roundMoney, type Product, type ProductPatch } from '../src/lib/catalog'
+import { roundMoney, type Product, type ProductPatch } from '../lib/catalog'
 import { ensureProducts, saveProduct } from './_lib/data'
-import { fail, getRedis, isAdmin, readBody, send } from './_lib/upstash'
+import { fail, getRedis, handlePreflight, isAdmin, readBody, send } from './_lib/upstash'
 
 const MAX_IMAGE_CHARS = 900_000
 
@@ -46,6 +46,7 @@ function cleanPatch(input: unknown): { patch?: ProductPatch; error?: string } {
 }
 
 export default async function handler(req: any, res: any): Promise<void> {
+  if (handlePreflight(req, res)) return
   const redis = getRedis()
   if (!redis) {
     fail(res, 503, 'Upstash is not configured. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in Vercel.')

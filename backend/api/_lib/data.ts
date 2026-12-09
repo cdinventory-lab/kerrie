@@ -5,8 +5,8 @@ import {
   isProduct,
   type Order,
   type Product,
-} from '../../src/lib/catalog'
-import type { PaymentStatus } from '../../src/lib/payments'
+} from '../../lib/catalog'
+import type { PaymentStatus } from '../../lib/payments'
 import { ORDERS_KEY, PRODUCTS_KEY, SEQ_KEY } from './upstash'
 
 function sortProducts(products: Product[]): Product[] {

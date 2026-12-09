@@ -1,4 +1,4 @@
-import type { CurrencyCode } from '../../src/lib/payments'
+import type { CurrencyCode } from '../../lib/payments'
 
 export class PaymentsError extends Error {
   status: number

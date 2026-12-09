@@ -1,0 +1,16 @@
+{
+  "name": "kerrie-api",
+  "private": true,
+  "version": "1.0.0",
+  "description": "KERRIE+ store API: Upstash catalogue, orders, Flutterwave and PayPal",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.41.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.17",
+    "typescript": "5.9.3"
+  }
+}

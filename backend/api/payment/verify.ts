@@ -8,8 +8,8 @@ import {
   capturePaypalOrder,
   verifyFlutterwaveTransaction,
 } from '../_lib/payments'
-import { fail, getRedis, send } from '../_lib/upstash'
-import type { Order } from '../../src/lib/catalog'
+import { fail, getRedis, handlePreflight, send } from '../_lib/upstash'
+import type { Order } from '../../lib/catalog'
 
 function queryValue(req: any, key: string): string {
   const raw = req.query?.[key]
@@ -25,6 +25,7 @@ function invalidAmount(res: any, currency: string): void {
 }
 
 export default async function handler(req: any, res: any): Promise<void> {
+  if (handlePreflight(req, res)) return
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
     fail(res, 405, 'Method not allowed.')

@@ -1,6 +1,6 @@
-import { ORDER_STATUSES, roundMoney, type Order, type OrderItem, type OrderStatus } from '../src/lib/catalog'
+import { ORDER_STATUSES, roundMoney, type Order, type OrderItem, type OrderStatus } from '../lib/catalog'
 import { ensureProducts, loadOrders, nextOrderNumber, saveOrder } from './_lib/data'
-import { ORDERS_KEY, fail, getRedis, isAdmin, readBody, send } from './_lib/upstash'
+import { ORDERS_KEY, fail, getRedis, handlePreflight, isAdmin, readBody, send } from './_lib/upstash'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -20,6 +20,7 @@ function cleanLines(input: unknown): Line[] | null {
 }
 
 export default async function handler(req: any, res: any): Promise<void> {
+  if (handlePreflight(req, res)) return
   const redis = getRedis()
   if (!redis) {
     fail(res, 503, 'Upstash is not configured. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in Vercel.')

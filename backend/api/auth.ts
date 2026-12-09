@@ -1,6 +1,7 @@
-import { adminPasscode, readBody, send, fail } from './_lib/upstash'
+import { adminPasscode, handlePreflight, readBody, send, fail } from './_lib/upstash'
 
 export default function handler(req: any, res: any): void {
+  if (handlePreflight(req, res)) return
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
     fail(res, 405, 'Method not allowed.')
