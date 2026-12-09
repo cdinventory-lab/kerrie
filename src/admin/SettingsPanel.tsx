@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent } from 'react'
-import { clearOrders, exportState, importState, isCloudMode, resetProducts, useStore } from '../lib/store'
+import { clearOrders, exportState, importState, resetProducts, useStore } from '../lib/store'
 import { ConfirmButton, Icon, PageHeader, btnGhost, cardCls, downloadFile, labelCls, type Notify } from './ui'
 
 export default function SettingsPanel({
@@ -9,7 +9,7 @@ export default function SettingsPanel({
   notify: Notify
   onSignOut: () => void
 }) {
-  const { products, orders, connection } = useStore()
+  const { products, orders } = useStore()
   const fileRef = useRef<HTMLInputElement>(null)
 
   const backup = () => {
@@ -35,20 +35,13 @@ export default function SettingsPanel({
         <section className={cardCls}>
           <h2 className={labelCls}>Where your data lives</h2>
           <p className="mt-4 font-serif text-2xl italic leading-tight">
-            {connection.status === 'connected'
-              ? 'Shared across browsers.'
-              : connection.status === 'error'
-                ? 'Cloud connection needs attention.'
-              : connection.mode === 'cloud'
-                ? 'Connecting to the shared store.'
-                : 'Saved in this browser.'}
+            Saved in this browser.
           </p>
           <p className="mt-3 text-sm leading-relaxed opacity-70">
-            {connection.mode === 'cloud'
-              ? 'Products, uploaded pictures, and orders use Supabase. Product edits and new orders sync to the storefront and other signed-in admin browsers in real time.'
-              : 'This preview uses this browser’s local storage only. To share products and receive orders from other browsers, connect Supabase using SUPABASE_SETUP.md.'}
+            Products, uploaded pictures, and orders are stored in this browser’s local storage.
+            Nothing is sent to a server, so use a backup to move the store to another browser or
+            device.
           </p>
-          {connection.error && <p className="mt-3 text-xs font-semibold text-[#b0005f]">{connection.error}</p>}
           <p className="mt-3 text-sm leading-relaxed opacity-70">
             Use a backup to keep a copy or move to another browser.
           </p>
@@ -93,9 +86,7 @@ export default function SettingsPanel({
             />
           </div>
           <p className="mt-4 text-[11px] leading-relaxed opacity-50">
-            {isCloudMode()
-              ? 'Cloud restore updates product settings. Historical cloud orders are never overwritten.'
-              : 'Restoring replaces the current products and orders in this browser.'}
+            Restoring replaces the current products and orders in this browser.
           </p>
         </section>
 

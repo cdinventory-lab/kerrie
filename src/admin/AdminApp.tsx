@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { isCloudMode, signInAdmin, signOutAdmin, useStore } from '../lib/store'
+import { useStore } from '../lib/store'
 import { Icon, type IconName, type Notify } from './ui'
 import Overview from './Overview'
 import ProductsPanel from './ProductsPanel'
 import OrdersPanel from './OrdersPanel'
 import SettingsPanel from './SettingsPanel'
 
-/* Local preview fallback only. Cloud mode uses Supabase Auth and the admin allowlist. */
+/* Local-only dashboard: this browser keeps the whole store in local storage. */
 const PASSCODE = 'kerrie2026'
 const AUTH_KEY = 'kerrie-admin-auth'
 
@@ -37,38 +37,15 @@ function writeAuth(value: boolean) {
 /* ------------------------------------------------------------------ */
 /*  Login                                                              */
 /* ------------------------------------------------------------------ */
-function Login({
-  cloudMode,
-  initialError,
-  onSuccess,
-}: {
-  cloudMode: boolean
-  initialError: string | null
-  onSuccess: () => void
-}) {
+function Login({ onSuccess }: { onSuccess: () => void }) {
   const [code, setCode] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState(initialError)
-  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (initialError) setError(initialError)
-  }, [initialError])
-
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (!cloudMode) {
-      if (code === PASSCODE) onSuccess()
-      else setError('That passcode isn’t right. Please try again.')
-      return
-    }
-    setBusy(true)
-    const result = await signInAdmin(email, password)
-    setBusy(false)
-    if (result.ok) onSuccess()
-    else setError(result.error ?? 'Could not sign in.')
+    if (code === PASSCODE) onSuccess()
+    else setError('That passcode isn’t right. Please try again.')
   }
 
   return (
@@ -80,50 +57,20 @@ function Login({
         <p className="font-script text-6xl leading-none">KR</p>
         <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.4em]">Kerrie+ Admin</p>
         <p className="mt-3 text-sm leading-relaxed opacity-60">
-          {cloudMode ? 'Sign in with your admin email and password.' : 'Enter the demo passcode to manage this local preview.'}
+          Enter the passcode to manage your store.
         </p>
 
-        {cloudMode ? (
-          <>
-            <label htmlFor="admin-email" className="sr-only">Admin email</label>
-            <input
-              id="admin-email"
-              type="email"
-              autoFocus
-              required
-              autoComplete="username"
-              value={email}
-              onChange={(e) => { setEmail(e.target.value); setError(null) }}
-              placeholder="Admin email"
-              className="mt-7 w-full rounded-full border border-ink/20 bg-white/80 px-5 py-3.5 text-center text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
-            />
-            <label htmlFor="admin-password" className="sr-only">Password</label>
-            <input
-              id="admin-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => { setPassword(e.target.value); setError(null) }}
-              placeholder="Password"
-              className="mt-3 w-full rounded-full border border-ink/20 bg-white/80 px-5 py-3.5 text-center text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
-            />
-          </>
-        ) : (
-          <>
-            <label htmlFor="passcode" className="sr-only">Demo passcode</label>
-            <input
-              id="passcode"
-              type="password"
-              autoFocus
-              value={code}
-              onChange={(e) => { setCode(e.target.value); setError(null) }}
-              placeholder="Demo passcode"
-              autoComplete="current-password"
-              className="mt-7 w-full rounded-full border border-ink/20 bg-white/80 px-5 py-3.5 text-center text-sm tracking-[0.2em] outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
-            />
-          </>
-        )}
+        <label htmlFor="passcode" className="sr-only">Passcode</label>
+        <input
+          id="passcode"
+          type="password"
+          autoFocus
+          value={code}
+          onChange={(e) => { setCode(e.target.value); setError(null) }}
+          placeholder="Passcode"
+          autoComplete="current-password"
+          className="mt-7 w-full rounded-full border border-ink/20 bg-white/80 px-5 py-3.5 text-center text-sm tracking-[0.2em] outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
+        />
         {error && (
           <p role="alert" className="mt-3 text-xs font-semibold text-[#b0005f]">
             {error}
@@ -132,10 +79,9 @@ function Login({
 
         <button
           type="submit"
-          disabled={busy}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] text-cream transition hover:scale-[1.02] disabled:opacity-50"
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] text-cream transition hover:scale-[1.02]"
         >
-          {busy ? 'Signing in…' : 'Enter dashboard'}
+          Enter dashboard
           <Icon name="arrow" />
         </button>
 
@@ -146,16 +92,9 @@ function Login({
           ← Back to store
         </a>
 
-        {!cloudMode && (
-          <p className="mt-6 rounded-lg bg-ink/[0.05] px-3 py-2 text-[11px] opacity-60">
-            Local preview only · passcode <span className="font-bold">{PASSCODE}</span>
-          </p>
-        )}
-        {cloudMode && (
-          <p className="mt-6 rounded-lg bg-ink/[0.05] px-3 py-2 text-[11px] leading-relaxed opacity-60">
-            Admin access is managed by your Supabase project.
-          </p>
-        )}
+        <p className="mt-6 rounded-lg bg-ink/[0.05] px-3 py-2 text-[11px] opacity-60">
+          Passcode: <span className="font-bold">{PASSCODE}</span> · everything is saved in this browser.
+        </p>
       </form>
     </div>
   )
@@ -165,10 +104,9 @@ function Login({
 /*  Dashboard shell                                                    */
 /* ------------------------------------------------------------------ */
 export default function AdminApp({ path }: { path: string }) {
-  const cloudMode = isCloudMode()
-  const [localAuthed, setLocalAuthed] = useState(() => !cloudMode && readAuth())
-  const { orders, auth, connection } = useStore()
-  const authed = cloudMode ? auth.status === 'signedIn' : localAuthed
+  const [localAuthed, setLocalAuthed] = useState(readAuth)
+  const { orders } = useStore()
+  const authed = localAuthed
   const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error'; id: number } | null>(null)
   const timer = useRef<number | null>(null)
 
@@ -196,13 +134,9 @@ export default function AdminApp({ path }: { path: string }) {
   if (!authed) {
     return (
       <Login
-        cloudMode={cloudMode}
-        initialError={auth.error ?? (connection.status === 'error' ? connection.error : null)}
         onSuccess={() => {
-          if (!cloudMode) {
-            writeAuth(true)
-            setLocalAuthed(true)
-          }
+          writeAuth(true)
+          setLocalAuthed(true)
         }}
       />
     )
@@ -212,12 +146,7 @@ export default function AdminApp({ path }: { path: string }) {
   const tab = TABS.find((t) => t.id === tabId)?.id ?? 'overview'
   const newOrders = orders.filter((o) => o.status === 'new').length
 
-  const signOut = async () => {
-    if (cloudMode) {
-      const result = await signOutAdmin()
-      if (!result.ok) notify(result.error ?? 'Could not sign out.', 'error')
-      return
-    }
+  const signOut = () => {
     writeAuth(false)
     setLocalAuthed(false)
   }
@@ -332,23 +261,11 @@ export default function AdminApp({ path }: { path: string }) {
 
         <main className="mx-auto w-full max-w-6xl px-5 py-8 md:px-10 md:py-12">
           <div
-            className={`mb-7 flex items-start gap-3 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
-              connection.status === 'connected'
-                ? 'border-emerald-800/15 bg-emerald-700/[0.06] text-emerald-950'
-                : connection.status === 'error'
-                  ? 'border-[#b0005f]/20 bg-[#b0005f]/[0.05] text-[#762044]'
-                  : 'border-amber-800/15 bg-amber-700/[0.06] text-amber-950'
-            }`}
+            className="mb-7 flex items-start gap-3 rounded-xl border border-amber-800/15 bg-amber-700/[0.06] px-4 py-3 text-xs leading-relaxed text-amber-950"
             role="status"
           >
-            <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${connection.status === 'connected' ? 'bg-emerald-700' : connection.status === 'error' ? 'bg-[#b0005f]' : 'bg-amber-600'}`} />
-            <span>
-              {connection.status === 'connected'
-                ? 'Cloud connected · products, photos, and orders sync across devices in real time.'
-                : connection.mode === 'local'
-                  ? 'Local preview · nothing here syncs to another browser yet. Follow SUPABASE_SETUP.md to connect a Supabase project.'
-                  : connection.error ?? 'Connecting to the cloud store…'}
-            </span>
+            <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-600" />
+            <span>Local store · products, pictures, and orders are saved in this browser only. Use backup &amp; restore in Settings to move them.</span>
           </div>
           {tab === 'overview' && <Overview />}
           {tab === 'products' && <ProductsPanel selectedId={sub} notify={notify} />}
